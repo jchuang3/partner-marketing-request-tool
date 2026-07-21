@@ -1,46 +1,54 @@
 # Partner Request → Review Doc
 
-A single-file local tool for turning a partner/teammate Slack request into your
-DARCI review-doc format — without retyping it by hand.
+### 👉 [Try it now](https://jchuang3.github.io/partner-marketing-request-tool/)
 
-## Use it right now (no setup)
-Just open `index.html` in any browser (double-click it, or drag it into a browser
-window). Nothing installs, nothing calls the internet — it's a plain form +
-generator that runs entirely in your browser. Your DRI name and default channel
-are remembered locally (in your browser) so you don't have to retype them each
-time; nothing else about a given request is saved after you close the tab.
+No install, no login required for basic use. Just click and go.
 
-This works fully for plain text and X post content. **Google Docs integration
-(pulling in an existing doc's text, and creating a brand-new doc) is a
-separate, optional step** — see `SETUP_GOOGLE_OAUTH.md`. Until you set that up,
-Google Doc links just get pasted as links (copy the doc's text out manually,
-same as before), and the "Create Google Doc" button won't work — everything
-else about the tool works with zero setup.
+---
 
-## How it works
-1. Pick **Co-marketing (repost)** or **Content review only**.
-2. Enter your name once — it's remembered for next time.
-3. Paste in the partner/teammate's name and their raw content (plain text, an X
-   post, or a Google Doc link — whatever they gave you in Slack).
-4. A default TL;DR fills in automatically depending on request type — edit it
-   freely.
-5. The right panel shows the doc, already laid out in your template, including
-   the DARCI approval table for co-marketing requests.
-6. Click **Copy for Google Docs** and paste directly into your doc — the table
-   comes across as an actual table, not plain text. Or click **Create Google
-   Doc** to have the tool make a new doc for you directly (requires the OAuth
-   setup below).
+## What this does
 
-## Get it onto your work computer via GitHub
+Turns a messy Slack request into a clean, formatted review doc in under a minute.
 
-If you've set up Google Docs integration (`SETUP_GOOGLE_OAUTH.md`), the tool
-needs to be hosted at a real URL (GitHub Pages) for that feature to work —
-in that case, skip straight to hosting it and just visit that URL from any
-computer, no cloning needed.
+If you've ever had to take a partner's "can you repost our tweet?" message and
+manually retype it into your team's review template — DRI, TL;DR, approval
+table and all — this does that part for you.
 
-If you're skipping Google Docs integration, plain local files work fine:
+**Before:** copy from Slack → reformat by hand → paste into a doc → fix the
+layout → repeat every single time.
 
-On your personal computer, from this folder:
+**After:** paste the content in → the doc is already built → copy it over or
+have the tool create the Google Doc for you.
+
+## How to use it
+
+1. Open the tool ([link above](https://jchuang3.github.io/partner-marketing-request-tool/))
+2. Pick the request type: **Co-marketing (repost)** or **Content review only**
+3. Paste in the partner's content — plain text, an X post, or a Google Doc link
+4. Your name and the default channel are remembered after the first time, so
+   you won't have to retype them
+5. The right side shows your finished doc, laid out and ready
+6. Click **Copy for Google Docs** to paste it straight into your doc, or
+   **Create Google Doc** to have it made for you automatically
+
+That's it — what used to take retyping and reformatting now takes one paste.
+
+## A couple of things worth knowing
+
+- Everything runs in your browser. Nothing is stored anywhere except your name
+  and default channel, which are saved locally so you don't have to retype them.
+- The **Create Google Doc** and **fetch an existing doc's text** buttons need a
+  one-time Google sign-in setup — see `SETUP_GOOGLE_OAUTH.md` if you want that.
+  Without it, everything else still works.
+
+---
+
+## For reference: hosting this yourself
+
+This section is for anyone setting up their own copy of the tool — not needed
+just to use it.
+
+On your computer, from this folder:
 
 ```bash
 git init
@@ -51,30 +59,18 @@ git remote add origin https://github.com/<your-username>/<repo-name>.git
 git push -u origin main
 ```
 
-(Create the empty repo on github.com first — can be private, since this is
-just a form generator with no company data baked into it.)
+(Create the empty repo on github.com first.)
 
-Then on your work computer:
+Then turn on **GitHub Pages** for the repo (Settings → Pages → deploy from
+`main` branch, root folder) to get your own live link like the one at the top
+of this page.
 
-```bash
-git clone https://github.com/<your-username>/<repo-name>.git
-```
-
-Open `index.html` from the cloned folder in your work browser. Done — no
-install, no IT ticket, no server.
-
-## Notes / things you might want to adjust
-- The DARCI approval table rows are hardcoded near the top of the JS — easy
-  to edit directly in `index.html` if your reviewer list ever changes. DRI
-  name and default channel have no hardcoded default — they're blank until
-  you type them once, then remembered locally in your browser after that.
-- "Content review only" currently skips the approval table entirely, since you
-  mentioned your heavier template doesn't apply there — it just gives you a
-  clean DRI / TL;DR / content summary. If content-review requests actually do
-  need their own (lighter) signoff table, that's a quick addition — just say
-  the word.
-- No Slack integration here on purpose — pulling messages straight out of Slack
-  channels would need a company-approved Slack app/bot, which is a heavier
-  lift than a personal tool can take on. This handles the actual bottleneck
-  you described (reformatting into the doc), and you still paste the source
-  content in.
+### Notes / things you might want to adjust
+- The DARCI approval table rows are hardcoded near the top of the JS in
+  `index.html` — easy to edit if your reviewer list ever changes.
+- "Content review only" skips the approval table entirely, since that heavier
+  template doesn't apply there — it just gives a clean DRI / TL;DR / content
+  summary.
+- No Slack integration on purpose — pulling messages straight out of Slack
+  would need a company-approved Slack app/bot. This tool handles the actual
+  bottleneck (reformatting into the doc); you still paste the source content in.
