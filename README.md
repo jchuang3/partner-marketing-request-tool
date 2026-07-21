@@ -40,6 +40,13 @@ That's it — what used to take retyping and reformatting now takes one paste.
 - The **Create Google Doc** and **fetch an existing doc's text** buttons need a
   one-time Google sign-in setup — see `SETUP_GOOGLE_OAUTH.md` if you want that.
   Without it, everything else still works.
+- If you try the Google Docs buttons, you'll see a **"Google hasn't verified
+  this app"** screen. That's expected — this is a small personal tool, not a
+  published product, so Google hasn't reviewed it. It's safe for the people
+  it's meant for; click **Advanced → Go to (site) (unsafe)** to continue. Only
+  a short list of approved accounts can get past this at all — everyone else
+  is blocked outright. Either way, the core tool (paste content, get a
+  formatted doc, copy it) works with no Google sign-in and no warning.
 
 ---
 
