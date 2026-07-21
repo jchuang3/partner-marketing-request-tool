@@ -332,7 +332,7 @@
 
     <div class="field">
       <label for="dri">DRI (that's you)</label>
-      <input type="text" id="dri" value="Kristine">
+      <input type="text" id="dri" placeholder="Your name">
     </div>
 
     <div class="field">
@@ -360,7 +360,7 @@
     <div id="comarketingFields">
       <div class="field">
         <label for="channel">Channel for amplification</label>
-        <input type="text" id="channel" value="X (@RobinhoodApp)">
+        <input type="text" id="channel" value="X">
       </div>
 
       <div class="field">
@@ -380,9 +380,11 @@
     <div class="actions">
       <button id="copyRich">Copy for Google Docs</button>
       <button class="secondary" id="copyPlain">Copy as plain text</button>
+      <button id="createDocBtn">Create Google Doc</button>
       <button class="ghost" id="resetBtn">Reset form</button>
     </div>
     <div class="copy-msg" id="copyMsg"></div>
+    <div class="copy-msg" id="createDocMsg"></div>
   </div>
 </div>
 
@@ -404,8 +406,8 @@
   // 2. Paste that client ID below, replacing the placeholder.
   // 3. Host this file over https (GitHub Pages works) — OAuth will
   //    NOT work when this file is opened directly as file://.
-  const CLIENT_ID = '159052652221-rchmpce2aechat9s5ssuegk34jsc9j1e.apps.googleusercontent.com';
-  const DOCS_SCOPE = 'https://www.googleapis.com/auth/documents.readonly';
+  const CLIENT_ID = 'YOUR_CLIENT_ID_HERE.apps.googleusercontent.com';
+  const DOCS_SCOPE = 'https://www.googleapis.com/auth/documents';
 
   let gTokenClient = null;
   let gAccessToken = null;
@@ -514,6 +516,97 @@
     tc.requestAccessToken({ prompt: gAccessToken ? '' : 'consent' });
   });
 
+  // ---- Build plain text + bold-label ranges, shared by the "Create Google Doc" CTA ----
+  function buildDocText(){
+    let text = '';
+    const boldRanges = [];
+    function addBold(str){ const start = text.length; text += str; boldRanges.push({start, end: text.length}); }
+    function add(str){ text += str; }
+
+    addBold('DRI: '); add((els.dri.value || '[DRI name]') + '\n\n');
+    addBold('TL;DR: '); add((els.tldr.value || '') + '\n\n');
+    if (reqType === 'comarketing'){
+      addBold('Channel: '); add((els.channel.value || '') + '\n\n');
+    }
+    addBold('Partner content:\n'); add((els.content.value || '') + '\n\n');
+    if (reqType === 'comarketing'){
+      addBold('Repost content: '); add((els.repost.value || 'N/A – direct repost, no quote') + '\n\n');
+      addBold('Approval (DARCI):\n');
+      add('Role\tName\tApproved (Y/N)\tDate\n');
+      add(`Marketing (DRI)\t${els.dri.value || '[DRI name]'}\t\t\n`);
+      add('Leadership\t\t\t\n');
+      add('Legal\t\t\t\n');
+      add('Compliance\t\t\t\n');
+      add('Social Media\t\t\t\n');
+    }
+    return { text, boldRanges };
+  }
+
+  async function createGoogleDoc(accessToken){
+    const partner = els.partner.value.trim() || 'Partner';
+    const typeLabel = reqType === 'comarketing' ? 'Co-marketing request' : 'Content review';
+    const title = `${partner} — ${typeLabel}`;
+
+    const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title })
+    });
+    if (!createRes.ok) throw new Error(`Couldn't create the doc (${createRes.status}).`);
+    const doc = await createRes.json();
+    const documentId = doc.documentId;
+
+    const { text, boldRanges } = buildDocText();
+    const requests = [{ insertText: { location: { index: 1 }, text } }];
+    boldRanges.forEach(r => {
+      requests.push({
+        updateTextStyle: {
+          range: { startIndex: r.start + 1, endIndex: r.end + 1 },
+          textStyle: { bold: true },
+          fields: 'bold'
+        }
+      });
+    });
+
+    const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${documentId}:batchUpdate`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests })
+    });
+    if (!updateRes.ok) throw new Error('Doc created, but filling it in failed — it exists but is blank.');
+
+    return `https://docs.google.com/document/d/${documentId}/edit`;
+  }
+
+  $('createDocBtn').addEventListener('click', () => {
+    if (!clientIdConfigured()){
+      $('configBanner').style.display = 'block';
+      $('configBanner').scrollIntoView({behavior:'smooth'});
+      return;
+    }
+    const tc = ensureTokenClient();
+    if (!tc){
+      $('createDocMsg').textContent = 'Google sign-in library still loading — try again in a second.';
+      return;
+    }
+    $('createDocMsg').textContent = 'Connecting to Google…';
+    tc.callback = async (resp) => {
+      if (resp.error){
+        $('createDocMsg').textContent = 'Sign-in failed or was cancelled.';
+        return;
+      }
+      gAccessToken = resp.access_token;
+      $('createDocMsg').textContent = 'Creating your doc…';
+      try {
+        const url = await createGoogleDoc(gAccessToken);
+        $('createDocMsg').innerHTML = `Doc created — <a href="${url}" target="_blank" rel="noopener">open it here</a>`;
+      } catch(e){
+        $('createDocMsg').textContent = e.message || 'Could not create the doc.';
+      }
+    };
+    tc.requestAccessToken({ prompt: gAccessToken ? '' : 'consent' });
+  });
+
   if (!clientIdConfigured()) $('configBanner').style.display = 'block';
   els.content.addEventListener('input', checkForGoogleDocLink);
 
@@ -521,6 +614,19 @@
   let tldrManuallyEdited = false;
 
   // ---- Request type toggle ----
+  // ---- Auto-draft TL;DR ----
+  els.tldr.addEventListener('input', () => { tldrManuallyEdited = true; render(); });
+
+  const TLDR_DEFAULTS = {
+    comarketing: 'Partner request: repost from official X handle',
+    review: 'Partner request: content review'
+  };
+
+  function draftTldr(){
+    if (tldrManuallyEdited) return;
+    els.tldr.value = TLDR_DEFAULTS[reqType];
+  }
+
   document.querySelectorAll('#typeToggle .radio-pill').forEach(pill => {
     pill.addEventListener('click', () => {
       document.querySelectorAll('#typeToggle .radio-pill').forEach(p => p.classList.remove('active'));
@@ -537,25 +643,19 @@
     });
   });
 
-  // ---- Auto-draft TL;DR ----
-  els.tldr.addEventListener('input', () => { tldrManuallyEdited = true; render(); });
-
-  function draftTldr(){
-    if (tldrManuallyEdited) return;
-    const partner = els.partner.value.trim() || '[Partner]';
-    const contentSnippet = els.content.value.trim().split('\n')[0].slice(0, 90) || '[content]';
-    let draft;
-    if (reqType === 'comarketing'){
-      draft = `${partner} is requesting a repost of "${contentSnippet}" via ${els.channel.value.trim() || '[channel]'}. Needs sign-off from leadership, legal, compliance, and social before amplifying.`;
-    } else {
-      draft = `${partner} has shared content ("${contentSnippet}") for review ahead of publishing. No amplification requested.`;
-    }
-    els.tldr.value = draft;
-  }
-
-  ['partner','content','channel'].forEach(k => els[k].addEventListener('input', () => { draftTldr(); render(); }));
   els.repost.addEventListener('input', render);
-  els.dri.addEventListener('input', render);
+  els.dri.addEventListener('input', () => { saveField('dri', els.dri.value); render(); });
+  els.channel.addEventListener('input', () => { saveField('channel', els.channel.value); draftTldr(); render(); });
+  els.partner.addEventListener('input', render);
+  els.content.addEventListener('input', render);
+
+  // ---- Remember DRI name and channel handle across visits ----
+  function saveField(key, value){
+    try { localStorage.setItem('partnerTool_' + key, value); } catch(e) {}
+  }
+  function loadField(key){
+    try { return localStorage.getItem('partnerTool_' + key) || ''; } catch(e) { return ''; }
+  }
 
   // ---- Render preview ----
   function esc(s){
@@ -569,7 +669,7 @@
 
   function approvalTableHtml(){
     const rows = [
-      ['Marketing (DRI)', els.dri.value.trim() || 'Kristine'],
+      ['Marketing (DRI)', els.dri.value.trim() || 'DRI name'],
       ['Leadership', ''],
       ['Legal', ''],
       ['Compliance', ''],
@@ -591,11 +691,11 @@
       html += `<div class="not-applicable-note">Content-review-only requests skip your full DARCI doc — this is a lighter summary you can drop straight into Slack or a lightweight doc.</div>`;
     }
 
-    html += row('DRI', els.dri.value || 'Kristine');
+    html += row('DRI', els.dri.value || '[DRI name]');
     html += row('TL;DR', els.tldr.value, {placeholder:'Draft above once you add a partner and content.'});
 
     if (reqType === 'comarketing'){
-      html += row('Channel', els.channel.value, {placeholder:'e.g. X (@RobinhoodApp)'});
+      html += row('Channel', els.channel.value, {placeholder:'e.g. X'});
     }
 
     html += row('Partner content', els.content.value, {placeholder:'Paste what the partner sent.'});
@@ -633,14 +733,14 @@
   // ---- Copy: plain text ----
   $('copyPlain').addEventListener('click', () => {
     const lines = [];
-    lines.push(`DRI: ${els.dri.value || 'Kristine'}`);
+    lines.push(`DRI: ${els.dri.value || '[DRI name]'}`);
     lines.push(`TL;DR: ${els.tldr.value}`);
     if (reqType === 'comarketing') lines.push(`Channel for amplification: ${els.channel.value}`);
     lines.push(`Partner content:\n${els.content.value}`);
     if (reqType === 'comarketing') {
       lines.push(`Repost content: ${els.repost.value || 'N/A – direct repost, no quote'}`);
       lines.push(`\nApproval (DARCI):`);
-      lines.push(`Marketing (DRI) — ${els.dri.value || 'Kristine'} — Approved: __ — Date: __`);
+      lines.push(`Marketing (DRI) — ${els.dri.value || '[DRI name]'} — Approved: __ — Date: __`);
       lines.push(`Leadership — __ — Approved: __ — Date: __`);
       lines.push(`Legal — __ — Approved: __ — Date: __`);
       lines.push(`Compliance — __ — Approved: __ — Date: __`);
@@ -663,10 +763,10 @@
   $('resetBtn').addEventListener('click', () => {
     els.partner.value = '';
     els.content.value = '';
-    els.tldr.value = '';
-    els.channel.value = 'X (@RobinhoodApp)';
     els.repost.value = 'N/A – direct repost, no quote';
     tldrManuallyEdited = false;
+    draftTldr();
+    checkForGoogleDocLink();
     render();
   });
 
@@ -677,6 +777,11 @@
     msgTimer = setTimeout(() => { $('copyMsg').textContent = ''; }, 4000);
   }
 
+  // ---- Init: restore saved DRI name and channel, apply default TL;DR ----
+  els.dri.value = loadField('dri');
+  const savedChannel = loadField('channel');
+  if (savedChannel) els.channel.value = savedChannel;
+  draftTldr();
   checkForGoogleDocLink();
   render();
 </script>

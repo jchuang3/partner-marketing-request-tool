@@ -1,9 +1,10 @@
-# Setting up Google Docs auto-fetch
+# Setting up Google Docs integration
 
 This lets the tool pull a Google Doc's text straight in when you paste its
-link, instead of you copy-pasting it yourself. It needs a Google Cloud OAuth
-client that only you control — nobody else can use it, and it never touches
-anything except docs you explicitly click "fetch" on.
+link, and lets it create a brand-new Google Doc pre-filled with the
+generated review content. It needs a Google Cloud OAuth client that only
+you control — nobody else can use it, and it never touches anything except
+docs you explicitly click a button for.
 
 Budget about 15 minutes the first time. You only do this once.
 
@@ -22,8 +23,10 @@ Budget about 15 minutes the first time. You only do this once.
 2. User type: **External** → Create
 3. Fill in app name (anything), your email as support email and developer
    contact → Save and continue
-4. **Scopes** step → Add or remove scopes → search for `documents.readonly`
-   → check `.../auth/documents.readonly` → Update → Save and continue
+4. **Scopes** step → Add or remove scopes → search for `Google Docs API`
+   → check the scope ending `.../auth/documents` (full access — the tool
+   needs this to both read existing docs and create new ones) → Update →
+   Save and continue
 5. **Test users** step → **+ Add users** → add your own Google account email
    (the one you'll actually use to open docs — likely your work Google
    account) → Save and continue
@@ -75,12 +78,15 @@ directly as a local file.
    verified…" is expected for a Testing-mode app — click **Advanced →
    Go to (your app name)** and approve)
 5. The doc's text should drop into the content field
+6. Separately, fill in the form and click **Create Google Doc** — it
+   should create a brand-new doc with the content filled in and give you
+   a link to open it
 
 ## Notes
 - Because this stays in **Testing** publishing status, only the test users
   you added in step 3 can sign in — which is exactly what you want for a
   personal tool.
-- If your work Google Workspace account is managed by Robinhood's IT/admins,
+- If your work Google Workspace account is managed by your company's IT/admins,
   it's possible third-party OAuth apps are restricted org-wide. If sign-in
   fails specifically on your work account but works on a personal Google
   account, that's likely what's happening — worth a quick check with IT
