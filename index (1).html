@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Partner Request → Review Doc</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{
+    --ink:#101826;
+    --ink-soft:#4b5768;
+    --line:#dde2e8;
+    --line-soft:#eef1f4;
+    --bg:#f6f7f9;
+    --panel:#ffffff;
+    --accent:#166b47;
+    --accent-soft:#e6f2ec;
+    --amber:#8a5a12;
+    --amber-soft:#fbf1e0;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    padding:22px 28px 18px;
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  header h1{
+    font-size:17px;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  header .eyebrow{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--ink-soft);
+    margin:0 0 4px;
+    font-weight:600;
+  }
+  header .sub{
+    font-size:12.5px;
+    color:var(--ink-soft);
+  }
+  .wrap{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:0;
+    min-height: calc(100vh - 68px);
+  }
+  @media (max-width: 900px){
+    .wrap{ grid-template-columns: 1fr; }
+  }
+  .pane{
+    padding:24px 28px 60px;
+  }
+  .pane.left{
+    border-right:1px solid var(--line);
+    background:var(--panel);
+  }
+  .pane.right{
+    background:var(--bg);
+  }
+  .field{
+    margin-bottom:18px;
+  }
+  .field label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+  }
+  .hint{
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-top:5px;
+    line-height:1.4;
+  }
+  input[type=text], textarea, select{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    font-size:14px;
+    font-family:var(--sans);
+    background:#fff;
+    color:var(--ink);
+    resize:vertical;
+  }
+  input[type=text]:focus, textarea:focus, select:focus{
+    outline:2px solid var(--accent);
+    outline-offset:1px;
+    border-color:var(--accent);
+  }
+  textarea.small{ min-height:64px; }
+  textarea.medium{ min-height:110px; }
+  .radio-row{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .radio-pill{
+    border:1px solid var(--line);
+    border-radius:999px;
+    padding:8px 14px;
+    font-size:13px;
+    cursor:pointer;
+    background:#fff;
+    color:var(--ink-soft);
+    user-select:none;
+    transition:all .12s ease;
+  }
+  .radio-pill input{ display:none; }
+  .radio-pill.active{
+    background:var(--accent-soft);
+    border-color:var(--accent);
+    color:var(--accent);
+    font-weight:600;
+  }
+  .section-title{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--ink-soft);
+    font-weight:700;
+    margin:26px 0 12px;
+    padding-top:18px;
+    border-top:1px solid var(--line-soft);
+  }
+  .section-title:first-child{ margin-top:0; padding-top:0; border-top:none; }
+  .preview-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:26px 28px;
+    font-size:13.5px;
+    line-height:1.55;
+  }
+  .doc-row{
+    display:grid;
+    grid-template-columns: 130px 1fr;
+    gap:14px;
+    padding:11px 0;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .doc-row:last-of-type{ border-bottom:none; }
+  .doc-row .k{
+    font-weight:700;
+    color:var(--ink-soft);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    padding-top:2px;
+  }
+  .doc-row .v{
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .doc-row .v.empty{
+    color:#a7afb9;
+    font-style:italic;
+  }
+  table.approval{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:6px;
+    font-size:13px;
+  }
+  table.approval th, table.approval td{
+    border:1px solid var(--line);
+    padding:7px 9px;
+    text-align:left;
+  }
+  table.approval th{
+    background:var(--line-soft);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    color:var(--ink-soft);
+  }
+  table.approval td.role{ font-weight:600; }
+  .badge{
+    display:inline-block;
+    font-size:10.5px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    padding:2px 8px;
+    border-radius:999px;
+    background:var(--amber-soft);
+    color:var(--amber);
+    margin-left:6px;
+    vertical-align:middle;
+  }
+  .actions{
+    display:flex;
+    gap:10px;
+    margin-top:18px;
+    flex-wrap:wrap;
+  }
+  button{
+    font-family:var(--sans);
+    font-size:13.5px;
+    font-weight:600;
+    padding:10px 16px;
+    border-radius:7px;
+    border:1px solid var(--accent);
+    background:var(--accent);
+    color:#fff;
+    cursor:pointer;
+    transition:opacity .12s ease;
+  }
+  button.secondary{
+    background:#fff;
+    color:var(--accent);
+  }
+  button.ghost{
+    background:#fff;
+    color:var(--ink-soft);
+    border-color:var(--line);
+  }
+  button:hover{ opacity:.85; }
+  button:active{ opacity:.65; }
+  .copy-msg{
+    font-size:12.5px;
+    color:var(--accent);
+    margin-top:8px;
+    height:16px;
+    font-weight:600;
+  }
+  #plain-copy-source{
+    position:absolute;
+    left:-9999px;
+    top:-9999px;
+  }
+  .not-applicable-note{
+    background:var(--amber-soft);
+    color:var(--amber);
+    border:1px solid #eddcb5;
+    border-radius:8px;
+    padding:12px 14px;
+    font-size:13px;
+    line-height:1.5;
+    margin-bottom:16px;
+  }
+  .config-banner{
+    background:#fdeceb;
+    color:#9c2a20;
+    border:1px solid #f3c6c1;
+    border-radius:8px;
+    padding:12px 14px;
+    font-size:13px;
+    line-height:1.5;
+    margin:16px 28px 0;
+  }
+  .config-banner code{
+    background:#fff;
+    padding:1px 5px;
+    border-radius:4px;
+    font-family:var(--mono);
+    font-size:12px;
+  }
+  .gdoc-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:8px;
+    flex-wrap:wrap;
+  }
+  .gdoc-row button{
+    padding:7px 12px;
+    font-size:12.5px;
+  }
+  .gdoc-status{
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  .gdoc-status.ok{ color:var(--accent); font-weight:600; }
+  .gdoc-status.err{ color:#b3261e; font-weight:600; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <p class="eyebrow">Internal tool · run locally</p>
+    <h1>Partner Request → Review Doc</h1>
+  </div>
+  <div class="sub">Paste it once. Get review-doc-ready output.</div>
+</header>
+
+<div class="config-banner" id="configBanner" style="display:none;">
+  ⚠ Google Docs auto-fetch isn't configured yet. Open <code>index.html</code>, find <code>const CLIENT_ID</code>
+  near the top of the script, and paste in your own OAuth client ID. Setup steps are in <code>SETUP_GOOGLE_OAUTH.md</code>.
+  Until then, the fetch button is disabled — you can still paste content manually.
+</div>
+
+<div class="wrap">
+  <!-- LEFT: INPUT -->
+  <div class="pane left">
+
+    <div class="section-title">Request type</div>
+    <div class="field">
+      <div class="radio-row" id="typeToggle">
+        <label class="radio-pill active" data-val="comarketing">
+          <input type="radio" name="reqtype" value="comarketing" checked> Co-marketing (repost)
+        </label>
+        <label class="radio-pill" data-val="review">
+          <input type="radio" name="reqtype" value="review"> Content review only
+        </label>
+      </div>
+      <p class="hint" id="typeHint">Goes through the full DARCI approval doc: leadership, legal, compliance, social.</p>
+    </div>
+
+    <div class="section-title">Who & what</div>
+
+    <div class="field">
+      <label for="dri">DRI (that's you)</label>
+      <input type="text" id="dri" value="Kristine">
+    </div>
+
+    <div class="field">
+      <label for="partner">Partner / requester</label>
+      <input type="text" id="partner" placeholder="e.g. Acme Protocol, or @handle">
+    </div>
+
+    <div class="field">
+      <label for="content">Partner content (paste raw — plain text, X post text/link, or Google Doc link)</label>
+      <textarea id="content" class="medium" placeholder="Paste exactly what they sent you in Slack — text description, X post, or doc link."></textarea>
+      <div class="gdoc-row" id="gdocRow" style="display:none;">
+        <button class="secondary" id="fetchDocBtn" type="button">Fetch content from this Google Doc</button>
+        <span class="gdoc-status" id="gdocStatus"></span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="tldr">TL;DR</label>
+      <textarea id="tldr" class="small" placeholder="Auto-drafted below — edit freely."></textarea>
+      <p class="hint">Drafted automatically from the fields above. Overwrite anytime — it won't redraft once you've edited it.</p>
+    </div>
+
+    <div class="section-title" id="comarketingSectionTitle">Amplification</div>
+
+    <div id="comarketingFields">
+      <div class="field">
+        <label for="channel">Channel for amplification</label>
+        <input type="text" id="channel" value="X (@RobinhoodApp)">
+      </div>
+
+      <div class="field">
+        <label for="repost">Repost content</label>
+        <textarea id="repost" class="small">N/A – direct repost, no quote</textarea>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: PREVIEW -->
+  <div class="pane right">
+    <div class="preview-card" id="previewCard">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="actions">
+      <button id="copyRich">Copy for Google Docs</button>
+      <button class="secondary" id="copyPlain">Copy as plain text</button>
+      <button class="ghost" id="resetBtn">Reset form</button>
+    </div>
+    <div class="copy-msg" id="copyMsg"></div>
+  </div>
+</div>
+
+<div id="plain-copy-source" contenteditable="true"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  const els = {
+    dri: $('dri'), partner: $('partner'), content: $('content'),
+    tldr: $('tldr'), channel: $('channel'), repost: $('repost')
+  };
+
+  // ============================================================
+  // GOOGLE DOCS AUTO-FETCH (OAuth via Google Identity Services)
+  // ============================================================
+  // 1. Follow SETUP_GOOGLE_OAUTH.md to create a Google Cloud project
+  //    and an OAuth client ID (Web application type).
+  // 2. Paste that client ID below, replacing the placeholder.
+  // 3. Host this file over https (GitHub Pages works) — OAuth will
+  //    NOT work when this file is opened directly as file://.
+  const CLIENT_ID = '159052652221-rchmpce2aechat9s5ssuegk34jsc9j1e.apps.googleusercontent.com';
+  const DOCS_SCOPE = 'https://www.googleapis.com/auth/documents.readonly';
+
+  let gTokenClient = null;
+  let gAccessToken = null;
+
+  function clientIdConfigured(){
+    return CLIENT_ID && !CLIENT_ID.startsWith('YOUR_CLIENT_ID');
+  }
+
+  function extractDocId(text){
+    const match = (text || '').match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/);
+    return match ? match[1] : null;
+  }
+
+  function checkForGoogleDocLink(){
+    const docId = extractDocId(els.content.value);
+    $('gdocRow').style.display = docId ? 'flex' : 'none';
+    if (docId) $('gdocStatus').textContent = '';
+  }
+
+  function ensureTokenClient(){
+    if (gTokenClient || !window.google || !google.accounts) return gTokenClient;
+    gTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: DOCS_SCOPE,
+      callback: '' // set per-request below
+    });
+    return gTokenClient;
+  }
+
+  function extractPlainText(doc){
+    let out = '';
+    function walkElements(elements){
+      (elements || []).forEach(el => {
+        if (el.textRun && el.textRun.content) out += el.textRun.content;
+      });
+    }
+    function walkContent(content){
+      (content || []).forEach(item => {
+        if (item.paragraph) {
+          walkElements(item.paragraph.elements);
+        } else if (item.table) {
+          item.table.tableRows.forEach(row => {
+            row.tableCells.forEach(cell => walkContent(cell.content));
+            out += '\n';
+          });
+        } else if (item.tableOfContents) {
+          walkContent(item.tableOfContents.content);
+        }
+      });
+    }
+    walkContent(doc.body && doc.body.content);
+    return out.trim();
+  }
+
+  $('fetchDocBtn').addEventListener('click', () => {
+    if (!clientIdConfigured()){
+      $('configBanner').style.display = 'block';
+      $('configBanner').scrollIntoView({behavior:'smooth'});
+      return;
+    }
+    const docId = extractDocId(els.content.value);
+    if (!docId){
+      $('gdocStatus').textContent = "Couldn't find a Google Doc link in that field.";
+      $('gdocStatus').className = 'gdoc-status err';
+      return;
+    }
+    const tc = ensureTokenClient();
+    if (!tc){
+      $('gdocStatus').textContent = 'Google sign-in library still loading — try again in a second.';
+      $('gdocStatus').className = 'gdoc-status err';
+      return;
+    }
+    $('gdocStatus').textContent = 'Connecting to Google…';
+    $('gdocStatus').className = 'gdoc-status';
+
+    tc.callback = async (resp) => {
+      if (resp.error){
+        $('gdocStatus').textContent = 'Sign-in failed or was cancelled.';
+        $('gdocStatus').className = 'gdoc-status err';
+        return;
+      }
+      gAccessToken = resp.access_token;
+      $('gdocStatus').textContent = 'Fetching document…';
+      try {
+        const r = await fetch(`https://docs.googleapis.com/v1/documents/${docId}`, {
+          headers: { Authorization: `Bearer ${gAccessToken}` }
+        });
+        if (!r.ok){
+          throw new Error(r.status === 403
+            ? "No access — make sure the doc is shared with your Google account."
+            : `Request failed (${r.status})`);
+        }
+        const doc = await r.json();
+        const text = extractPlainText(doc);
+        els.content.value = text || '[Doc fetched, but no readable text found]';
+        $('gdocStatus').textContent = `✓ Pulled "${doc.title || 'Untitled document'}"`;
+        $('gdocStatus').className = 'gdoc-status ok';
+        draftTldr();
+        render();
+      } catch(e){
+        $('gdocStatus').textContent = e.message || 'Could not fetch this doc.';
+        $('gdocStatus').className = 'gdoc-status err';
+      }
+    };
+
+    tc.requestAccessToken({ prompt: gAccessToken ? '' : 'consent' });
+  });
+
+  if (!clientIdConfigured()) $('configBanner').style.display = 'block';
+  els.content.addEventListener('input', checkForGoogleDocLink);
+
+  let reqType = 'comarketing';
+  let tldrManuallyEdited = false;
+
+  // ---- Request type toggle ----
+  document.querySelectorAll('#typeToggle .radio-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('#typeToggle .radio-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      pill.querySelector('input').checked = true;
+      reqType = pill.dataset.val;
+      $('typeHint').textContent = reqType === 'comarketing'
+        ? "Goes through the full DARCI approval doc: leadership, legal, compliance, social."
+        : "No repost involved — this skips amplification fields and the approval table isn't required by your current process.";
+      $('comarketingFields').style.display = reqType === 'comarketing' ? 'block' : 'none';
+      $('comarketingSectionTitle').style.display = reqType === 'comarketing' ? 'block' : 'none';
+      draftTldr();
+      render();
+    });
+  });
+
+  // ---- Auto-draft TL;DR ----
+  els.tldr.addEventListener('input', () => { tldrManuallyEdited = true; render(); });
+
+  function draftTldr(){
+    if (tldrManuallyEdited) return;
+    const partner = els.partner.value.trim() || '[Partner]';
+    const contentSnippet = els.content.value.trim().split('\n')[0].slice(0, 90) || '[content]';
+    let draft;
+    if (reqType === 'comarketing'){
+      draft = `${partner} is requesting a repost of "${contentSnippet}" via ${els.channel.value.trim() || '[channel]'}. Needs sign-off from leadership, legal, compliance, and social before amplifying.`;
+    } else {
+      draft = `${partner} has shared content ("${contentSnippet}") for review ahead of publishing. No amplification requested.`;
+    }
+    els.tldr.value = draft;
+  }
+
+  ['partner','content','channel'].forEach(k => els[k].addEventListener('input', () => { draftTldr(); render(); }));
+  els.repost.addEventListener('input', render);
+  els.dri.addEventListener('input', render);
+
+  // ---- Render preview ----
+  function esc(s){
+    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function row(label, value, opts={}){
+    const v = (value || '').trim();
+    return `<div class="doc-row"><div class="k">${label}</div><div class="v ${v?'':'empty'}">${v ? esc(v) : (opts.placeholder || '—')}</div></div>`;
+  }
+
+  function approvalTableHtml(){
+    const rows = [
+      ['Marketing (DRI)', els.dri.value.trim() || 'Kristine'],
+      ['Leadership', ''],
+      ['Legal', ''],
+      ['Compliance', ''],
+      ['Social Media', '']
+    ];
+    let html = `<table class="approval"><thead><tr><th>Role</th><th>Name</th><th>Approved (Y/N)</th><th>Date</th></tr></thead><tbody>`;
+    rows.forEach(([role, name]) => {
+      html += `<tr><td class="role">${esc(role)}</td><td>${esc(name)}</td><td></td><td></td></tr>`;
+    });
+    html += `</tbody></table>`;
+    return html;
+  }
+
+  function render(){
+    const card = $('previewCard');
+    let html = '';
+
+    if (reqType === 'review'){
+      html += `<div class="not-applicable-note">Content-review-only requests skip your full DARCI doc — this is a lighter summary you can drop straight into Slack or a lightweight doc.</div>`;
+    }
+
+    html += row('DRI', els.dri.value || 'Kristine');
+    html += row('TL;DR', els.tldr.value, {placeholder:'Draft above once you add a partner and content.'});
+
+    if (reqType === 'comarketing'){
+      html += row('Channel', els.channel.value, {placeholder:'e.g. X (@RobinhoodApp)'});
+    }
+
+    html += row('Partner content', els.content.value, {placeholder:'Paste what the partner sent.'});
+
+    if (reqType === 'comarketing'){
+      html += row('Repost content', els.repost.value || 'N/A – direct repost, no quote');
+    }
+
+    if (reqType === 'comarketing'){
+      html += `<div class="doc-row" style="grid-template-columns:1fr;">
+        <div>
+          <div class="k" style="margin-bottom:8px;">Approval (DARCI)<span class="badge">signoff pending</span></div>
+          ${approvalTableHtml()}
+        </div>
+      </div>`;
+    }
+
+    card.innerHTML = html;
+  }
+
+  // ---- Copy: rich (for Google Docs) ----
+  $('copyRich').addEventListener('click', () => {
+    const source = $('previewCard');
+    const range = document.createRange();
+    range.selectNodeContents(source);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch(e) { ok = false; }
+    sel.removeAllRanges();
+    showCopyMsg(ok ? 'Copied — paste directly into your Google Doc.' : 'Copy failed. Try selecting the preview manually and pressing Cmd/Ctrl+C.');
+  });
+
+  // ---- Copy: plain text ----
+  $('copyPlain').addEventListener('click', () => {
+    const lines = [];
+    lines.push(`DRI: ${els.dri.value || 'Kristine'}`);
+    lines.push(`TL;DR: ${els.tldr.value}`);
+    if (reqType === 'comarketing') lines.push(`Channel for amplification: ${els.channel.value}`);
+    lines.push(`Partner content:\n${els.content.value}`);
+    if (reqType === 'comarketing') {
+      lines.push(`Repost content: ${els.repost.value || 'N/A – direct repost, no quote'}`);
+      lines.push(`\nApproval (DARCI):`);
+      lines.push(`Marketing (DRI) — ${els.dri.value || 'Kristine'} — Approved: __ — Date: __`);
+      lines.push(`Leadership — __ — Approved: __ — Date: __`);
+      lines.push(`Legal — __ — Approved: __ — Date: __`);
+      lines.push(`Compliance — __ — Approved: __ — Date: __`);
+      lines.push(`Social Media — __ — Approved: __ — Date: __`);
+    }
+    const text = lines.join('\n\n');
+    const src = $('plain-copy-source');
+    src.innerText = text;
+    const range = document.createRange();
+    range.selectNodeContents(src);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch(e) { ok = false; }
+    sel.removeAllRanges();
+    showCopyMsg(ok ? 'Copied as plain text.' : 'Copy failed. Try selecting manually and pressing Cmd/Ctrl+C.');
+  });
+
+  $('resetBtn').addEventListener('click', () => {
+    els.partner.value = '';
+    els.content.value = '';
+    els.tldr.value = '';
+    els.channel.value = 'X (@RobinhoodApp)';
+    els.repost.value = 'N/A – direct repost, no quote';
+    tldrManuallyEdited = false;
+    render();
+  });
+
+  let msgTimer;
+  function showCopyMsg(msg){
+    $('copyMsg').textContent = msg;
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => { $('copyMsg').textContent = ''; }, 4000);
+  }
+
+  checkForGoogleDocLink();
+  render();
+</script>
+</body>
+</html>
