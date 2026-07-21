@@ -517,7 +517,8 @@
   });
 
   // ---- Build plain text + bold-label ranges, shared by the "Create Google Doc" CTA ----
-  function buildDocText(){
+  // Everything up to (but not including) the approval table itself.
+  function buildDocTextBlock(){
     let text = '';
     const boldRanges = [];
     function addBold(str){ const start = text.length; text += str; boldRanges.push({start, end: text.length}); }
@@ -532,14 +533,20 @@
     if (reqType === 'comarketing'){
       addBold('Repost content: '); add((els.repost.value || 'N/A – direct repost, no quote') + '\n\n');
       addBold('Approval (DARCI):\n');
-      add('Role\tName\tApproved (Y/N)\tDate\n');
-      add(`Marketing (DRI)\t${els.dri.value || '[DRI name]'}\t\t\n`);
-      add('Leadership\t\t\t\n');
-      add('Legal\t\t\t\n');
-      add('Compliance\t\t\t\n');
-      add('Social Media\t\t\t\n');
     }
     return { text, boldRanges };
+  }
+
+  // Row-major values for the DARCI table — used to fill real table cells, not tab stops.
+  function approvalTableValues(){
+    return [
+      ['Role', 'Name', 'Approved (Y/N)', 'Date'],
+      ['Marketing (DRI)', els.dri.value || '[DRI name]', '', ''],
+      ['Leadership', '', '', ''],
+      ['Legal', '', '', ''],
+      ['Compliance', '', '', ''],
+      ['Social Media', '', '', '']
+    ];
   }
 
   async function createGoogleDoc(accessToken){
@@ -556,7 +563,7 @@
     const doc = await createRes.json();
     const documentId = doc.documentId;
 
-    const { text, boldRanges } = buildDocText();
+    const { text, boldRanges } = buildDocTextBlock();
     const requests = [{ insertText: { location: { index: 1 }, text } }];
     boldRanges.forEach(r => {
       requests.push({
@@ -568,12 +575,55 @@
       });
     });
 
+    const includeTable = reqType === 'comarketing';
+    const TABLE_ROWS = 6, TABLE_COLS = 4;
+    if (includeTable){
+      requests.push({ insertTable: { rows: TABLE_ROWS, columns: TABLE_COLS, location: { index: 1 + text.length } } });
+    }
+
     const updateRes = await fetch(`https://docs.googleapis.com/v1/documents/${documentId}:batchUpdate`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ requests })
     });
     if (!updateRes.ok) throw new Error('Doc created, but filling it in failed — it exists but is blank.');
+
+    if (includeTable){
+      const getRes = await fetch(`https://docs.googleapis.com/v1/documents/${documentId}`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!getRes.ok) throw new Error('Doc created with a blank table — could not read it back to fill it in.');
+      const fullDoc = await getRes.json();
+
+      let tableEl = null;
+      (fullDoc.body.content || []).forEach(item => { if (item.table) tableEl = item.table; });
+
+      if (tableEl){
+        const values = approvalTableValues();
+        const cellFills = [];
+        tableEl.tableRows.forEach((row, rIdx) => {
+          row.tableCells.forEach((cell, cIdx) => {
+            const val = (values[rIdx] || [])[cIdx];
+            const para = cell.content && cell.content[0];
+            if (val && para && para.startIndex != null){
+              cellFills.push({ index: para.startIndex, text: val });
+            }
+          });
+        });
+        // Fill from the last cell backwards so earlier indices stay valid as we insert.
+        cellFills.sort((a, b) => b.index - a.index);
+        const fillRequests = cellFills.map(f => ({ insertText: { location: { index: f.index }, text: f.text } }));
+
+        if (fillRequests.length){
+          const fillRes = await fetch(`https://docs.googleapis.com/v1/documents/${documentId}:batchUpdate`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ requests: fillRequests })
+          });
+          if (!fillRes.ok) throw new Error('Doc created, but the approval table came out blank — fill it in manually.');
+        }
+      }
+    }
 
     return `https://docs.google.com/document/d/${documentId}/edit`;
   }
